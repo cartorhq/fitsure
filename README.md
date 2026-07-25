@@ -20,6 +20,8 @@ Sprint 1 builds a responsive, local-only core experience using deterministic moc
 
 YouCam Apparel Virtual Try-On integration is intentionally deferred to Sprint 2. This project makes no YouCam API calls, no Supabase connection, and contains no credentials.
 
+Sprint 1 implementation status: the core mock flow is complete; live API wiring, persistence, authentication, and deployment are intentionally out of scope.
+
 ## Stack
 
 - Next.js (App Router)
