@@ -1,0 +1,5 @@
+@import "tailwindcss";
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #f8f7f3; }
+button, input, select { font: inherit; }
