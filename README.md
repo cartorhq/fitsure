@@ -14,13 +14,13 @@ Purchase Brief → Multi-item Virtual Try-On → Side-by-Side Decision Board →
 
 Its differentiator is comparative decision evidence: it explains why one candidate is stronger than another in the same context instead of showing a mysterious compatibility score.
 
-## Sprint 1 scope
+## Current MVP scope
 
-Sprint 1 builds a responsive, local-only core experience using deterministic mock fixtures. It includes a purchase brief, local user-photo preview, two-to-three candidate selection, simulated processing, a side-by-side decision board, comparative explanation, confidence boundary, and mock retailer recovery.
+Sprint 1 is complete: the responsive core experience includes a Purchase Brief, local user-photo preview, two-to-three candidate selection, deterministic Decision Board, comparative explanation, Confidence Boundary, and mock Retailer Recovery.
 
-YouCam Apparel Virtual Try-On integration is intentionally deferred to Sprint 2. This project makes no YouCam API calls, no Supabase connection, and contains no credentials.
+Sprint 2 adds the server-side YouCam Apparel Virtual Try-On workflow: validated JPG/PNG input, sequential image upload, one cloth-v3 task at a time, 3-second polling, a 60-second timeout, response parsing, and mapped errors. The UI distinguishes the one real VTO candidate from mock decision evidence.
 
-Sprint 1 implementation status: the core mock flow is complete; live API wiring, persistence, authentication, and deployment are intentionally out of scope.
+Real VTO success remains **unverified in this working copy** until a local `.env.local` with `YOUCAM_API_KEY` is present and one budgeted happy-path test is run. No credential is committed. Supabase, persistence, authentication, and deployment remain out of scope.
 
 ## Stack
 
@@ -32,8 +32,10 @@ Sprint 1 implementation status: the core mock flow is complete; live API wiring,
 ## Local development
 
 ```bash
-npm install
 npm run dev
+npm run lint
+npx tsc --noEmit
+npm run build
 ```
 
 Copy `.env.example` to `.env.local` only when later integrations require it. Never commit local environment files.
@@ -43,7 +45,7 @@ Copy `.env.example` to `.env.local` only when later integrations require it. Nev
 ```text
 src/app        Application routes and global styling
 src/data       Replaceable mock fixtures
-src/lib        Deterministic mock decision logic
+src/lib        Decision logic and server-side YouCam client/helpers
 src/types      Shared TypeScript models
 ```
 
