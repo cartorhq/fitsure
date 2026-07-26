@@ -22,6 +22,8 @@ Sprint 2 adds the server-side YouCam Apparel Virtual Try-On workflow: validated 
 
 Sprint 3 completes the local upload lifecycle: each preview can be replaced or removed, selected previews are cleaned up when they change or the page unmounts, and recoverable errors now provide an explicit action to return to the brief.
 
+Sprint 4 hardens the MVP runtime: only one submission can be active, stale polling responses are ignored, polling timers are cleared on terminal states and unmount, and failed requests provide a safe manual retry path. Rate limits, insufficient balance, timeouts, and server configuration errors remain explicit and never trigger automatic retries.
+
 Real VTO success remains **unverified in this working copy** until a local `.env.local` with `YOUCAM_API_KEY` is present and one budgeted happy-path test is run. No credential is committed. Supabase, persistence, authentication, and deployment remain out of scope.
 
 ## Stack

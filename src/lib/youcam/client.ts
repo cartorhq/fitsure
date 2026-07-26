@@ -8,7 +8,7 @@ const TASK_ENDPOINT = "/s2s/v2.0/task/cloth-v3";
 
 function apiKey() {
   const key = process.env.YOUCAM_API_KEY;
-  if (!key) throw new YouCamError("unauthorized", "YOUCAM_API_KEY is missing from .env.local.", 500);
+  if (!key) throw new YouCamError("unauthorized", "Virtual try-on is not configured on this server.", 500);
   return key;
 }
 
