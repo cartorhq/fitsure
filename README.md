@@ -20,6 +20,8 @@ Sprint 1 is complete: the responsive core experience includes a Purchase Brief, 
 
 Sprint 2 adds the server-side YouCam Apparel Virtual Try-On workflow: validated JPG/PNG input, sequential image upload, one cloth-v3 task at a time, 3-second polling, a 60-second timeout, response parsing, and mapped errors. The UI distinguishes the one real VTO candidate from mock decision evidence.
 
+Sprint 3 completes the local upload lifecycle: each preview can be replaced or removed, selected previews are cleaned up when they change or the page unmounts, and recoverable errors now provide an explicit action to return to the brief.
+
 Real VTO success remains **unverified in this working copy** until a local `.env.local` with `YOUCAM_API_KEY` is present and one budgeted happy-path test is run. No credential is committed. Supabase, persistence, authentication, and deployment remain out of scope.
 
 ## Stack
