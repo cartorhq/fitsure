@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
     const form = await request.formData();
     const sourceImage = form.get("sourceImage");
     const garmentImage = form.get("garmentImage");
-    if (!(sourceImage instanceof File) || !(garmentImage instanceof File)) {
+    if (!isUploadedFile(sourceImage) || !isUploadedFile(garmentImage)) {
       throw new YouCamError("invalid_image", "Add both a user photo and a garment image.", 400);
     }
     validateImage(sourceImage, "user photo");
@@ -25,6 +25,11 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return errorResponse(error);
   }
+}
+
+// A structural guard works in Vercel's Node runtime without assuming a global File constructor.
+function isUploadedFile(value: FormDataEntryValue | null): value is File {
+  return Boolean(value && typeof value === "object" && "arrayBuffer" in value && typeof value.arrayBuffer === "function" && "type" in value);
 }
 
 function errorResponse(error: unknown) {

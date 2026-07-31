@@ -179,7 +179,7 @@ export default function Home() {
         {error && <div role="alert" className="mt-4 rounded-xl bg-[#fdf0ee] px-4 py-3 text-sm text-[#9b4842]"><p>{error.message}</p><p className="mt-1 text-xs">{recoveryGuidance(error.code)}</p><button type="button" onClick={() => { cancelActiveRun(); setError(null); }} className="mt-2 font-semibold underline underline-offset-4">Review inputs and retry</button></div>}
         <button disabled={selected.length < 2} onClick={startTryOn} className="mt-7 w-full rounded-xl bg-[#1f4f3c] px-5 py-4 font-semibold text-white transition hover:bg-[#173f2f] disabled:cursor-not-allowed disabled:bg-[#aebbb1]">Generate first virtual try-on →</button><p className="mt-3 text-center text-xs text-[#68766d]">No automatic retries. Polling stops on success, failure, or timeout.</p>
       </section>
-    </section><footer className="px-6 pb-8 text-center text-xs text-[#68766d]">Built by Muhamad Ridwan Alfarizi</footer>
+    </section><footer className="px-6 pb-8 text-center text-xs text-[#68766d]">FitSure by Cartor Labs</footer>
   </main>;
 }
 

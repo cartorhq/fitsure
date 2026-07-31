@@ -1,58 +1,84 @@
 # FitSure by Cartor Labs
 
-Built by Muhamad Ridwan Alfarizi.
+FitSure is an evidence-based fashion purchase decision copilot. It helps shoppers compare two or three apparel candidates against one Purchase Brief, understand the trade-offs, and decide what is worth buying for their purpose.
 
-FitSure is an evidence-based fashion purchase decision copilot. It helps shoppers compare several apparel candidates against one purchase brief, understand the trade-offs, and decide what is worth buying for their purpose.
+## Problem and solution
 
-## Problem and users
+Online shoppers often have product photos and size charts but still need to decide which option best matches a specific occasion, budget, and existing wardrobe. FitSure turns that comparison into a structured decision workflow instead of an unexplained style score.
 
-Online shoppers can see product photos and size charts, yet still lack a clear way to compare options for a specific occasion, budget, and existing wardrobe. FitSure is for people deciding between two or three clothing candidates before checkout.
+The product evaluates the clothing against the user's stated purpose, never the user's body, attractiveness, or value.
 
 ## Core workflow
 
-Purchase Brief → Multi-item Virtual Try-On → Side-by-Side Decision Board → Comparative Decision Evidence → Honest Confidence Boundary → Retailer Recovery.
+Purchase Brief → select 2–3 candidates → local image previews → one real Apparel Virtual Try-On → async task polling → Decision Board → comparative evidence → Confidence Boundary → Retailer Recovery.
 
-Its differentiator is comparative decision evidence: it explains why one candidate is stronger than another in the same context instead of showing a mysterious compatibility score.
+Only the first selected candidate receives the real YouCam result. The remaining candidates are clearly labelled mock decision evidence.
 
-## Current MVP scope
+## Key features
 
-Sprint 1 is complete: the responsive core experience includes a Purchase Brief, local user-photo preview, two-to-three candidate selection, deterministic Decision Board, comparative explanation, Confidence Boundary, and mock Retailer Recovery.
+- Controlled, accessible Purchase Brief with validation and retained values.
+- Local JPG/PNG upload, replace, remove, and object-URL cleanup.
+- Candidate guardrail: minimum two, maximum three.
+- Server-only YouCam Apparel VTO integration with sequential image uploads and one active task.
+- Three-second polling with a one-minute timeout, stale-response protection, and explicit manual retry.
+- Decision Board with Buy, Consider, and Skip for this purpose verdicts.
+- Honest Confidence Boundary and clearly labelled mock Retailer Recovery.
 
-Sprint 2 adds the server-side YouCam Apparel Virtual Try-On workflow: validated JPG/PNG input, sequential image upload, one cloth-v3 task at a time, 3-second polling, a 60-second timeout, response parsing, and mapped errors. The UI distinguishes the one real VTO candidate from mock decision evidence.
+## Architecture
 
-Sprint 3 completes the local upload lifecycle: each preview can be replaced or removed, selected previews are cleaned up when they change or the page unmounts, and recoverable errors now provide an explicit action to return to the brief.
+```text
+React UI
+  → /api/try-on (validation + task creation)
+  → /api/try-on/[taskId] (polling status)
+  → server-only YouCam client
+  → parser, validation, polling, and error mapping helpers
+```
 
-Sprint 4 hardens the MVP runtime: only one submission can be active, stale polling responses are ignored, polling timers are cleared on terminal states and unmount, and failed requests provide a safe manual retry path. Rate limits, insufficient balance, timeouts, and server configuration errors remain explicit and never trigger automatic retries.
+The browser sends image files only to FitSure's internal routes. `YOUCAM_API_KEY` is read server-side only and must never be exposed as a public variable.
 
-Real VTO success remains **unverified in this working copy** until a local `.env.local` with `YOUCAM_API_KEY` is present and one budgeted happy-path test is run. No credential is committed. Supabase, persistence, authentication, and deployment remain out of scope.
+## Local setup
 
-## Stack
-
-- Next.js (App Router)
-- TypeScript
-- Tailwind CSS
-- ESLint
-
-## Local development
+Use Node.js 22.23.1 and npm 10.9.8. Install dependencies from the committed lockfile, then copy the environment template:
 
 ```bash
+npm ci
+copy .env.example .env.local
 npm run dev
+```
+
+Required environment variable names:
+
+```text
+YOUCAM_API_KEY
+```
+
+Never commit `.env.local`, API keys, uploaded images, build output, or logs.
+
+## Quality commands
+
+```bash
 npm run lint
 npx tsc --noEmit
 npm run build
 ```
 
-Copy `.env.example` to `.env.local` only when later integrations require it. Never commit local environment files.
+## Vercel deployment
 
-## Repository structure
+FitSure is a standard Next.js App Router application; Vercel detects the framework without a custom `vercel.json`.
 
-```text
-src/app        Application routes and global styling
-src/data       Replaceable mock fixtures
-src/lib        Decision logic and server-side YouCam client/helpers
-src/types      Shared TypeScript models
-```
+1. Import `cartorhq/fitsure` into Vercel.
+2. Use the default build settings (`npm ci`/automatic install and `npm run build`).
+3. Add `YOUCAM_API_KEY` in Vercel Project Settings for Preview and Production; do not place it in the repository or use a `NEXT_PUBLIC_` prefix.
+4. Deploy a preview branch, test the internal API flow, then promote only after validation.
 
-## Safety and confidence boundary
+No persistent filesystem storage is required. VTO files are processed in the request flow and the app does not depend on local development paths.
 
-FitSure may help compare visual styling, color relationship, occasion alignment, wardrobe compatibility, relative versatility, and candidates. It does not guarantee physical fit, final size, comfort, fabric feel, stitch quality, movement, or perfect real-world color accuracy. It never rates a person’s body or attractiveness.
+## Safety and limitations
+
+FitSure can compare visual styling, color relationships, occasion alignment, wardrobe compatibility, and relative versatility. It cannot guarantee physical fit, final size, comfort, fabric feel, stitch quality, movement, or perfect real-world color accuracy.
+
+Retailer Recovery is a mock concept. Persistence, authentication, analytics, and a production database are intentionally out of scope.
+
+## Submission materials
+
+See [submission package](docs/submission.md) for the problem statement, solution statement, judging highlights, demo flow, screenshot checklist, and video script. See [deployment guide](docs/deployment.md) for the production checklist.

@@ -34,6 +34,7 @@ async function youCamJson(path: string, init: RequestInit) {
 
 export async function uploadImage(file: File): Promise<string> {
   const contentType = file.type === "image/jpeg" ? "image/jpg" : "image/png";
+  developmentLog("file_upload_requested", { type: contentType });
   const metadata = await youCamJson(FILE_ENDPOINT, {
     method: "POST",
     body: JSON.stringify({ files: [{ content_type: contentType, file_name: file.name, file_size: file.size }] }),
@@ -62,10 +63,11 @@ export async function createClothTask(sourceFileId: string, garmentFileId: strin
   });
   const taskId = asRecord(asRecord(payload).data).task_id;
   if (typeof taskId !== "string") throw new YouCamError("malformed_response", "YouCam did not return a task ID.");
-  developmentLog("task_created", { taskId, garmentCategory });
+  developmentLog("task_created", { garmentCategory });
   return taskId;
 }
 
 export async function getClothTask(taskId: string) {
+  developmentLog("task_polled", {});
   return youCamJson(`${TASK_ENDPOINT}/${encodeURIComponent(taskId)}`, { method: "GET" });
 }
