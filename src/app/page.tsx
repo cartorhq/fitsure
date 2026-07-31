@@ -41,15 +41,39 @@ export default function Home() {
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const timer = useRef<number | null>(null);
+  const activeRun = useRef(0);
+  const submissionPending = useRef(false);
   const summary = useMemo(() => getDecisionSummary(selected, brief), [brief, selected]);
   const activeCandidate = selected[0];
 
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  useEffect(() => () => {
+    activeRun.current += 1;
+    submissionPending.current = false;
+    if (timer.current) window.clearTimeout(timer.current);
+  }, []);
   useEffect(() => () => { if (sourcePreview) URL.revokeObjectURL(sourcePreview); }, [sourcePreview]);
   useEffect(() => () => { if (garmentPreview) URL.revokeObjectURL(garmentPreview); }, [garmentPreview]);
 
   function updateBrief(key: keyof PurchaseBrief, value: string) {
     setBrief((current) => ({ ...current, [key]: value }));
+  }
+
+  function clearPollingTimer() {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+  }
+
+  function cancelActiveRun() {
+    activeRun.current += 1;
+    submissionPending.current = false;
+    clearPollingTimer();
+  }
+
+  function recoverToBrief(nextError: ApiError) {
+    cancelActiveRun();
+    setTask(null);
+    setError(nextError);
+    setStage("brief");
   }
 
   function toggleCandidate(candidate: Candidate) {
@@ -78,6 +102,7 @@ export default function Home() {
   }
 
   async function startTryOn() {
+    if (submissionPending.current || stage !== "brief") return;
     if (Object.values(brief).some((value) => !value.trim())) {
       setError({ code: "invalid_brief", message: "Complete every purchase-brief field before starting virtual try-on." });
       return;
@@ -90,7 +115,11 @@ export default function Home() {
       setError({ code: "invalid_garment", message: "Choose at least two candidates for the decision board." });
       return;
     }
-    setError(null); setResult(null); setStage("processing");
+    const runId = activeRun.current + 1;
+    activeRun.current = runId;
+    submissionPending.current = true;
+    clearPollingTimer();
+    setError(null); setResult(null); setTask(null); setStage("processing");
     const form = new FormData();
     form.append("sourceImage", sourceFile);
     form.append("garmentImage", garmentFile);
@@ -100,28 +129,42 @@ export default function Home() {
       const body = await response.json();
       if (!response.ok) throw body.error ?? { code: "server_error", message: "Could not start virtual try-on." };
       const nextTask = { id: body.taskId as string, startedAt: body.startedAt as number };
-      setTask(nextTask); poll(nextTask);
+      if (runId !== activeRun.current) return;
+      setTask(nextTask); void poll(nextTask, runId);
     } catch (nextError) {
-      setError(normalizeError(nextError)); setStage("brief");
+      if (runId === activeRun.current) recoverToBrief(normalizeError(nextError));
+    } finally {
+      if (runId === activeRun.current) submissionPending.current = false;
     }
   }
 
-  async function poll(currentTask: { id: string; startedAt: number }) {
+  async function poll(currentTask: { id: string; startedAt: number }, runId: number) {
+    if (runId !== activeRun.current) return;
     try {
       const response = await fetch(`/api/try-on/${encodeURIComponent(currentTask.id)}?startedAt=${currentTask.startedAt}`, { cache: "no-store" });
       const body = await response.json() as TryOnResult;
+      if (runId !== activeRun.current) return;
       if (!response.ok || body.status === "failed" || body.status === "timeout") {
-        setError(body.error ?? { code: "server_error", message: "Virtual try-on failed." }); setStage("brief"); return;
+        recoverToBrief(body.error ?? { code: "server_error", message: "Virtual try-on failed." }); return;
       }
-      if (body.status === "success") { setResult(body); setStage("results"); return; }
-      timer.current = window.setTimeout(() => poll(currentTask), POLL_INTERVAL_MS);
+      if (body.status === "success") { clearPollingTimer(); setResult(body); setStage("results"); return; }
+      clearPollingTimer();
+      timer.current = window.setTimeout(() => { void poll(currentTask, runId); }, POLL_INTERVAL_MS);
     } catch (nextError) {
-      setError(normalizeError(nextError)); setStage("brief");
+      if (runId === activeRun.current) recoverToBrief(normalizeError(nextError));
     }
   }
 
+  function restartDecision() {
+    cancelActiveRun();
+    setTask(null);
+    setResult(null);
+    setError(null);
+    setStage("brief");
+  }
+
   if (stage === "processing") return <Processing task={task} />;
-  if (stage === "results") return <Results brief={brief} selected={selected} summary={summary} result={result} activeCandidateId={activeCandidate?.id} restart={() => { setStage("brief"); setTask(null); }} />;
+  if (stage === "results") return <Results brief={brief} selected={selected} summary={summary} result={result} activeCandidateId={activeCandidate?.id} restart={restartDecision} />;
 
   return <main className="min-h-screen bg-[#f8f7f3] text-[#19231f]">
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-7"><div className="font-semibold">FitSure <span className="font-normal text-[#68766d]">by Cartor Labs</span></div><span className="hidden text-sm text-[#68766d] sm:block">See the outfit. Understand the decision.</span></header>
@@ -133,7 +176,7 @@ export default function Home() {
         <div className="mt-6 grid gap-4 sm:grid-cols-2"><UploadCard title="User photo" description="JPG/PNG, single person, clear shoulders" preview={sourcePreview} inputLabel="Upload user photo" onChange={(event) => selectFile(event, "source")} onRemove={() => removeFile("source")} /><UploadCard title="Garment image" description="JPG/PNG, front-facing single garment" preview={garmentPreview} inputLabel="Upload garment image" onChange={(event) => selectFile(event, "garment")} onRemove={() => removeFile("garment")} /></div>
         <label htmlFor="garment-category" className="mt-5 block text-sm font-medium">Garment category<select id="garment-category" name="garmentCategory" aria-label="Garment category" value={category} onChange={(event) => setCategory(event.target.value as GarmentCategory)} className="mt-2 w-full rounded-xl border border-[#dce3da] bg-white px-3 py-3 text-sm"><option value="upper_body">Upper body</option><option value="lower_body">Lower body</option><option value="full_body">Full body</option></select></label>
         <div className="mt-6 rounded-xl border border-[#dce3da] p-4 text-sm"><span className="font-semibold">Decision candidates ({selected.length}/3)</span><p className="mt-1 text-xs text-[#68766d]">The first selected candidate receives the real try-on.</p><div className="mt-3 space-y-2">{mockCandidates.map((candidate) => <label key={candidate.id} className="flex items-center justify-between text-xs"><span>{candidate.name}</span><input aria-label={`Select ${candidate.name}`} type="checkbox" checked={selected.some((item) => item.id === candidate.id)} disabled={!selected.some((item) => item.id === candidate.id) && selected.length >= 3} onChange={() => toggleCandidate(candidate)} /></label>)}</div></div>
-        {error && <div role="alert" className="mt-4 rounded-xl bg-[#fdf0ee] px-4 py-3 text-sm text-[#9b4842]"><p>{error.message}</p><button type="button" onClick={() => setError(null)} className="mt-2 font-semibold underline underline-offset-4">Review inputs and try again</button></div>}
+        {error && <div role="alert" className="mt-4 rounded-xl bg-[#fdf0ee] px-4 py-3 text-sm text-[#9b4842]"><p>{error.message}</p><p className="mt-1 text-xs">{recoveryGuidance(error.code)}</p><button type="button" onClick={() => { cancelActiveRun(); setError(null); }} className="mt-2 font-semibold underline underline-offset-4">Review inputs and retry</button></div>}
         <button disabled={selected.length < 2} onClick={startTryOn} className="mt-7 w-full rounded-xl bg-[#1f4f3c] px-5 py-4 font-semibold text-white transition hover:bg-[#173f2f] disabled:cursor-not-allowed disabled:bg-[#aebbb1]">Generate first virtual try-on →</button><p className="mt-3 text-center text-xs text-[#68766d]">No automatic retries. Polling stops on success, failure, or timeout.</p>
       </section>
     </section><footer className="px-6 pb-8 text-center text-xs text-[#68766d]">Built by Muhamad Ridwan Alfarizi</footer>
@@ -152,3 +195,11 @@ function UploadCard({ title, description, preview, inputLabel, onChange, onRemov
 function Verdict({ verdict }: { verdict: Candidate["verdict"] }) { const styles = verdict === "Buy" ? "bg-[#e5eee8] text-[#1f4f3c]" : verdict === "Consider" ? "bg-[#fff2df] text-[#97692e]" : "bg-[#f4e7e6] text-[#9b4842]"; return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${styles}`}>{verdict}</span>; }
 function Results({ brief, selected, summary, result, activeCandidateId, restart }: { brief: PurchaseBrief; selected: Candidate[]; summary: ReturnType<typeof getDecisionSummary>; result: TryOnResult | null; activeCandidateId?: string; restart: () => void }) { return <main className="min-h-screen bg-[#f8f7f3] pb-16 text-[#19231f]"><header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6"><button onClick={restart} className="font-semibold">← FitSure <span className="font-normal text-[#68766d]">by Cartor Labs</span></button><span className="rounded-full bg-[#e5eee8] px-3 py-1 text-xs font-semibold text-[#1f4f3c]">Purchase decision ready</span></header><section className="mx-auto max-w-6xl px-6"><p className="text-xs font-semibold tracking-[.18em] text-[#68766d]">YOUR DECISION BOARD</p><h1 className="mt-2 text-4xl font-semibold">{brief.occasion}, made clearer.</h1><p className="mt-3 max-w-2xl text-[#526057]">{summary.headline}</p><div className="mt-8 grid gap-5 lg:grid-cols-3">{selected.map((candidate) => <article key={candidate.id} className="overflow-hidden rounded-[1.5rem] bg-white shadow-sm"><div role="img" aria-label={candidate.id === activeCandidateId && result?.generatedImage ? `Real YouCam result for ${candidate.name}` : `Mock try-on for ${candidate.name}`} className="h-48 bg-gradient-to-br from-[#dce5dc] via-[#b8c7bc] to-[#80978a] bg-cover bg-center p-5" style={candidate.id === activeCandidateId && result?.generatedImage ? { backgroundImage: `url(${result.generatedImage})` } : undefined}><div className="flex h-full items-end"><span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold">{candidate.id === activeCandidateId && result?.generatedImage ? "Real YouCam VTO" : "Mock try-on"} • {candidate.category}</span></div></div><div className="p-5"><div className="flex items-start justify-between"><div><h2 className="text-lg font-semibold">{candidate.name}</h2><p className="text-sm text-[#68766d]">{candidate.price}</p></div><Verdict verdict={candidate.verdict} /></div><div className="mt-5 space-y-3">{Object.entries(candidate.scores).map(([key, value]) => <div key={key}><div className="mb-1 flex justify-between text-xs"><span className="capitalize">{key.replace("_", " ")}</span><span>{value}/5</span></div><div className="h-1.5 rounded-full bg-[#edf0eb]"><div className="h-1.5 rounded-full bg-[#1f4f3c]" style={{ width: `${value * 20}%` }} /></div></div>)}</div><p className="mt-5 border-t border-[#edf0eb] pt-4 text-sm"><strong>Trade-off:</strong> {candidate.tradeoff}</p></div></article>)}</div>{result && <p className="mt-4 text-sm text-[#526057]">YouCam processing time: {(result.processingMs / 1000).toFixed(1)} seconds.</p>}<section className="mt-8 grid gap-5 lg:grid-cols-[1.35fr_.65fr]"><article className="rounded-[1.5rem] bg-[#1f4f3c] p-7 text-white"><p className="text-xs font-semibold tracking-[.18em] text-[#b7d0bd]">COMPARATIVE EVIDENCE</p><h2 className="mt-3 text-2xl font-semibold">Why {summary.winner.name} leads this brief</h2><p className="mt-4 leading-7 text-[#e1eee2]">{summary.explanation}</p><div className="mt-5 rounded-xl bg-white/10 p-4 text-sm"><strong>What you trade for it:</strong> {summary.winner.tradeoff}</div></article><article className="rounded-[1.5rem] bg-[#fff2df] p-7"><p className="text-xs font-semibold tracking-[.18em] text-[#97692e]">CONFIDENCE BOUNDARY</p><h2 className="mt-3 text-xl font-semibold">Useful, not overconfident.</h2><p className="mt-3 text-sm leading-6">FitSure can compare styling, color relationships, occasion alignment, wardrobe compatibility, and relative versatility.</p><p className="mt-3 text-sm leading-6">It cannot guarantee physical fit, comfort, fabric feel, stitch quality, movement, or perfect real-world color accuracy.</p></article></section>{selected.some((candidate) => candidate.verdict === "Skip for this purpose") && <section className="mt-6 rounded-[1.5rem] border border-[#e5d7c2] bg-white p-7"><p className="text-xs font-semibold tracking-[.18em] text-[#97692e]">RETAILER RECOVERY • MOCK</p><h2 className="mt-2 text-xl font-semibold">Keep the decision useful.</h2><p className="mt-2 text-[#526057]">This option is less aligned with an interview brief. Suggest a more structured silhouette in the same budget range instead of pushing an unsuitable purchase.</p></section>}</section></main>; }
 function normalizeError(value: unknown): ApiError { return value && typeof value === "object" && "message" in value ? value as ApiError : { code: "server_error", message: "Something went wrong while contacting YouCam." }; }
+function recoveryGuidance(code: string) {
+  if (code === "rate_limited") return "Wait briefly before submitting one manual retry.";
+  if (code === "insufficient_balance") return "Add API units before a manual retry; FitSure will not retry automatically.";
+  if (code === "timeout") return "The task stopped safely. You can review the same inputs before one manual retry.";
+  if (code === "invalid_image" || code === "invalid_garment") return "Replace the relevant image or category, then try again.";
+  if (code === "unauthorized") return "Check the server configuration without exposing credentials to the browser.";
+  return "Review the inputs and retry manually when you are ready.";
+}
