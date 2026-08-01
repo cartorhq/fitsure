@@ -82,3 +82,7 @@ Retailer Recovery is a mock concept. Persistence, authentication, analytics, and
 ## Submission materials
 
 See [submission package](docs/submission.md) for the problem statement, solution statement, judging highlights, demo flow, screenshot checklist, and video script. See [deployment guide](docs/deployment.md) for the production checklist.
+
+## License
+
+FitSure's original code is available under the [MIT License](LICENSE). The YouCam API, Perfect Corp services, models, outputs, trademarks, and third-party assets remain subject to their respective owners' terms; this license does not grant rights to those services or materials.
